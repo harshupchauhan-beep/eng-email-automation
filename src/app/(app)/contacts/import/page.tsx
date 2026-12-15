@@ -2,6 +2,7 @@
 
 import { FormEvent, useState } from "react";
 import { PageHeader } from "@/components/page-header";
+import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
@@ -51,8 +52,8 @@ export default function ImportPage() {
   return (
     <div>
       <PageHeader
-        title="CSV import"
-        description="The file is stored and processed by a worker in batches. Suppressed addresses are never re-enabled."
+        title="Contact import"
+        description="Upload CSV or Excel. Only email is required; other columns are optional. Suppressed addresses are never re-enabled."
       />
       <Card className="max-w-xl overflow-hidden">
         <CardContent className="pt-6">
@@ -62,17 +63,31 @@ export default function ImportPage() {
                 <AlertDescription>{error}</AlertDescription>
               </Alert>
             ) : null}
+            {job?.errorMessage ? (
+              <Alert variant="destructive">
+                <AlertDescription>{job.errorMessage}</AlertDescription>
+              </Alert>
+            ) : null}
             <label className="flex cursor-pointer flex-col items-center gap-3 rounded-xl border border-dashed border-primary/40 bg-primary/5 px-6 py-10 text-center transition-colors hover:border-primary hover:bg-primary/10">
               <FileSpreadsheet className="size-8 text-primary" />
               <div>
-                <div className="text-sm font-medium">Drop a CSV here or click to browse</div>
-                <div className="mt-1 text-xs text-muted-foreground">Up to 30,000+ rows, processed in the background</div>
+                <div className="text-sm font-medium">Drop a CSV or Excel file here, or click to browse</div>
+                <div className="mt-1 text-xs text-muted-foreground">
+                  .csv, .xlsx, .xls — up to 30,000+ rows, processed in the background
+                </div>
               </div>
-              <Input name="file" type="file" accept=".csv,text/csv" required className="max-w-xs" />
+              <Input
+                name="file"
+                type="file"
+                accept=".csv,.xlsx,.xls,text/csv,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+                required
+                className="max-w-xs"
+              />
             </label>
             <p className="text-xs text-muted-foreground">
-              Required column: email. Optional: firstName, lastName, company, phone, tags, source.
-              Use a pipe or comma to separate tags (for example <code>newsletter|customers</code>).
+              Required: first column (or a column named <code>email</code> / <code>mail</code>).
+              Optional: firstName, lastName, company, phone, tags, source, and any other columns.
+              Separate tags with a pipe or comma (for example <code>newsletter|customers</code>).
             </p>
             <div className="flex flex-wrap gap-2">
               <Button type="submit">Start import</Button>

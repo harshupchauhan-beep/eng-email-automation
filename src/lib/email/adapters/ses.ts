@@ -20,7 +20,9 @@ export class SesAdapter implements EmailProviderAdapter {
             : request.from.email,
           Destination: { ToAddresses: [request.to] },
           ReplyToAddresses: request.replyTo ? [request.replyTo] : undefined,
-          ConfigurationSetName: env.SES_CONFIGURATION_SET,
+          ...(env.SES_CONFIGURATION_SET
+            ? { ConfigurationSetName: env.SES_CONFIGURATION_SET }
+            : {}),
           Message: {
             Subject: { Data: request.subject, Charset: "UTF-8" },
             Body: {

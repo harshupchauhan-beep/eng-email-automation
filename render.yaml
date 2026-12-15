@@ -1,0 +1,76 @@
+# Render Blueprint: Next.js app + BullMQ worker in one Docker service,
+# Render Postgres (source of truth) and Render Key Value (queues).
+services:
+  - type: keyvalue
+    name: eng-email-redis
+    plan: free
+    region: singapore
+    maxmemoryPolicy: noeviction
+    ipAllowList: []
+
+  - type: web
+    name: eng-email-automation
+    runtime: docker
+    plan: free
+    region: singapore
+    dockerfilePath: ./Dockerfile.render
+    healthCheckPath: /api/health
+    autoDeploy: true
+    envVars:
+      - key: DATABASE_URL
+        fromDatabase:
+          name: eng-email-db
+          property: connectionString
+      - key: REDIS_URL
+        fromService:
+          type: keyvalue
+          name: eng-email-redis
+          property: connectionString
+      - key: NODE_ENV
+        value: production
+      - key: APP_URL
+        value: https://eng-email-automation.onrender.com
+      - key: SESSION_SECRET
+        generateValue: true
+      - key: UNSUBSCRIBE_SECRET
+        generateValue: true
+      - key: WEBHOOK_SECRET
+        generateValue: true
+      - key: ADMIN_EMAIL
+        value: iccppglobal@gmail.com
+      - key: ADMIN_NAME
+        value: ICCPP Admin
+      - key: ADMIN_PASSWORD
+        sync: false
+      - key: EMAIL_PROVIDER
+        value: resend
+      - key: RESEND_API_KEY
+        sync: false
+      - key: RESEND_WEBHOOK_SECRET
+        sync: false
+      - key: EMAIL_FROM_ADDRESS
+        value: noreply@iccppglobal.com
+      - key: EMAIL_FROM_NAME
+        value: ICCPP
+      # Resend's default API limit is 2 requests/second per team.
+      - key: EMAIL_RATE_LIMIT_PER_SECOND
+        value: "2"
+      - key: EMAIL_WORKER_CONCURRENCY
+        value: "2"
+      - key: ORG_NAME
+        value: ICCPP
+      - key: ORG_PHYSICAL_ADDRESS
+        value: ICCPP
+      - key: STORAGE_DRIVER
+        value: local
+      - key: ALLOW_LOCAL_STORAGE_IN_PRODUCTION
+        value: "true"
+      - key: APP_TIMEZONE
+        value: Asia/Kolkata
+
+databases:
+  - name: eng-email-db
+    plan: free
+    region: singapore
+    postgresMajorVersion: "16"
+

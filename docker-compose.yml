@@ -7,7 +7,7 @@ services:
       POSTGRES_PASSWORD: engmail
       POSTGRES_DB: engmail
     ports:
-      - "5432:5432"
+      - "5434:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
     healthcheck:
@@ -20,7 +20,7 @@ services:
     image: redis:7-alpine
     restart: unless-stopped
     ports:
-      - "6379:6379"
+      - "6381:6379"
     command: ["redis-server", "--appendonly", "yes"]
     volumes:
       - redis_data:/data
@@ -40,9 +40,11 @@ services:
     env_file:
       - .env
     environment:
+      NODE_ENV: development
       DATABASE_URL: postgresql://engmail:engmail@postgres:5432/engmail?schema=public
       REDIS_URL: redis://redis:6379
       APP_URL: http://localhost:3000
+      STORAGE_DRIVER: local
     depends_on:
       postgres:
         condition: service_healthy
@@ -62,9 +64,11 @@ services:
     env_file:
       - .env
     environment:
+      NODE_ENV: development
       DATABASE_URL: postgresql://engmail:engmail@postgres:5432/engmail?schema=public
       REDIS_URL: redis://redis:6379
       APP_URL: http://localhost:3000
+      STORAGE_DRIVER: local
     depends_on:
       postgres:
         condition: service_healthy

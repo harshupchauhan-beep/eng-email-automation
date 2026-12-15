@@ -38,10 +38,10 @@ export default function CampaignsPage() {
       <PageHeader
         title="Campaigns"
         description="Send is a snapshot plus background jobs. The browser never delivers bulk email."
-        action={{ href: "/campaigns/new", label: "New campaign" }}
+        action={{ href: "/campaigns/new", label: "Send campaign" }}
       />
       {items.length === 0 ? (
-        <EmptyState title="No campaigns" description="Create a campaign to queue a bulk send." />
+        <EmptyState title="No campaigns" description="Load a template and send to your contacts." />
       ) : (
         <div className="overflow-hidden rounded-xl border border-border bg-card">
         <Table>

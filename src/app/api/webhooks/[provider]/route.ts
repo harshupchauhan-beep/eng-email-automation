@@ -23,6 +23,7 @@ export async function POST(
     payload = Object.fromEntries(new URLSearchParams(rawBody));
   }
   const eventId =
+    headers["svix-id"] ??
     (payload as { sg_event_id?: string; MessageID?: string; id?: string })?.sg_event_id ??
     (payload as { MessageID?: string }).MessageID ??
     generateOpaqueToken(12);

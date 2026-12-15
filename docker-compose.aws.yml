@@ -1,0 +1,61 @@
+# AWS production: app and worker on one EC2 instance.
+# Postgres is RDS. Redis is ElastiCache. CSV files are S3. Mail is SES.
+# This file does not create those services.
+#
+# On the instance, from this directory:
+#   cp .env.aws.example .env
+#   # fill .env, then:
+#   bash deploy/aws/bootstrap.sh
+
+services:
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:3000:3000"
+    env_file:
+      - .env
+    environment:
+      NODE_ENV: production
+      STORAGE_DRIVER: s3
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/api/health').then((r)=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 40s
+
+  worker:
+    build:
+      context: .
+      dockerfile: Dockerfile.worker
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:3001:3001"
+    env_file:
+      - .env
+    environment:
+      NODE_ENV: production
+      STORAGE_DRIVER: s3
+      WORKER_HEALTH_PORT: "3001"
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3001/health').then((r)=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+
+  migrate:
+    build:
+      context: .
+      dockerfile: Dockerfile.worker
+    env_file:
+      - .env
+    environment:
+      NODE_ENV: production
+    command: ["npx", "prisma", "migrate", "deploy"]
+    restart: "no"
+    profiles:
+      - tools

@@ -35,6 +35,10 @@ yarn-error.log*
 .env.local
 .env.*.local
 !.env.example
+!.env.aws.example
+.dev.vars
+cloudflare/node_modules
+cloudflare/.cloudflare
 
 # vercel
 .vercel

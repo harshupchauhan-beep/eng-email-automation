@@ -1,5 +1,5 @@
-import { createReadStream } from "node:fs";
 import { parse } from "csv-parse";
+import { openImportCsv } from "../storage";
 import { ContactStatus, Prisma } from "@prisma/client";
 import { prisma } from "../db";
 import { getEnv } from "../env";
@@ -11,11 +11,25 @@ const log = childLogger({ module: "csv-import" });
 
 type Row = Record<string, string>;
 
+const EMAIL_KEYS = ["email", "mail", "e-mail", "email_address", "emailaddress", "e_mail"];
+
 function pick(row: Row, keys: string[]) {
   for (const key of keys) {
     const found = Object.keys(row).find((k) => k.trim().toLowerCase() === key.toLowerCase());
     if (found && row[found]) return row[found].trim();
   }
+  return "";
+}
+
+/** Email is required; accept common header aliases or the first column if it looks like mail. */
+function pickEmail(row: Row) {
+  const fromHeader = pick(row, EMAIL_KEYS);
+  if (fromHeader) return fromHeader;
+  const keys = Object.keys(row);
+  if (keys.length === 0) return "";
+  const firstKey = keys[0];
+  const firstVal = (row[firstKey] ?? "").trim();
+  if (isValidEmail(firstVal)) return firstVal;
   return "";
 }
 
@@ -29,19 +43,31 @@ function parseTags(value: string) {
 function parseCustom(row: Row) {
   const known = new Set([
     "email",
+    "mail",
+    "e-mail",
+    "email_address",
+    "emailaddress",
+    "e_mail",
     "firstname",
     "first_name",
     "lastname",
     "last_name",
     "company",
     "phone",
+    "phone_number",
+    "organization",
     "tags",
+    "tag",
     "source",
     "status",
   ]);
   const custom: Record<string, string> = {};
   for (const [key, value] of Object.entries(row)) {
-    if (!known.has(key.trim().toLowerCase()) && value) custom[key.trim()] = value.trim();
+    const normalized = key.trim().toLowerCase();
+    if (known.has(normalized) || !value?.trim()) continue;
+    // JSON keys must stay simple for later filters
+    const safeKey = key.trim().replace(/[:.]/g, "_");
+    custom[safeKey] = value.trim();
   }
   return custom;
 }
@@ -56,7 +82,7 @@ export async function processCsvImport(importJobId: string) {
 
   const env = getEnv();
   const batchSize = env.EMAIL_BATCH_SIZE;
-  const parser = createReadStream(job.filePath).pipe(
+  const parser = (await openImportCsv(job.filePath)).pipe(
     parse({
       columns: true,
       skip_empty_lines: true,
@@ -147,8 +173,8 @@ async function flushBatch(rows: Row[], _userId: string) {
   const counts = { imported: 0, duplicates: 0, invalid: 0, suppressed: 0, failed: 0 };
   const prepared = [];
   for (const row of rows) {
-    const email = pick(row, ["email", "email_address", "e-mail"]);
-    if (!isValidEmail(email)) {
+    const email = pickEmail(row);
+    if (!email || !isValidEmail(email)) {
       counts.invalid += 1;
       continue;
     }

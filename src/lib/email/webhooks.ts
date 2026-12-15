@@ -2,6 +2,7 @@ import { createHmac, createVerify } from "node:crypto";
 import { getEnv } from "../env";
 import { safeEqual } from "../crypto";
 import type { NormalizedEvent } from "./events";
+import { verifyResendSignature } from "./adapters/resend";
 
 export async function verifyWebhookSignature(
   provider: string,
@@ -63,6 +64,10 @@ export async function verifyWebhookSignature(
       lower["authorization"]?.replace(/^Bearer\s+/i, "") ??
       "";
     return Boolean(token && provided && safeEqual(provided, token));
+  }
+
+  if (provider === "resend") {
+    return verifyResendSignature(rawBody, headers, env.RESEND_WEBHOOK_SECRET);
   }
 
   if (provider === "ses") {
@@ -128,6 +133,10 @@ export function parseWebhookEvents(provider: string, payload: unknown): Normaliz
         payload: row,
       },
     ];
+  }
+
+  if (provider === "resend") {
+    return parseResend(payload);
   }
 
   if (provider === "ses") {
@@ -204,5 +213,46 @@ function parseSes(payload: unknown): NormalizedEvent[] {
     providerMessageId: mail.messageId,
     bounceType,
     payload: inner,
+  }));
+}
+
+const RESEND_TYPES: Record<string, NormalizedEvent["type"]> = {
+  "email.delivered": "delivered",
+  "email.delivery_delayed": "deferred",
+  "email.bounced": "bounced",
+  "email.complained": "complained",
+  "email.opened": "opened",
+  "email.clicked": "clicked",
+  "email.failed": "rejected",
+};
+
+function parseResend(payload: unknown): NormalizedEvent[] {
+  const row = (payload ?? {}) as {
+    type?: string;
+    created_at?: string;
+    data?: {
+      email_id?: string;
+      to?: string[] | string;
+      tags?: Record<string, string> | { name?: string; value?: string }[];
+      bounce?: { type?: string };
+    };
+  };
+  const type = RESEND_TYPES[String(row.type ?? "")];
+  if (!type) return []; // email.sent and unknown events carry no delivery outcome
+  const data = row.data ?? {};
+  const to = Array.isArray(data.to) ? data.to : data.to ? [data.to] : [];
+  const tags = Array.isArray(data.tags)
+    ? Object.fromEntries(data.tags.map((t) => [t.name ?? "", t.value ?? ""]))
+    : (data.tags ?? {});
+  const bounceKind = String(data.bounce?.type ?? "").toLowerCase();
+  return to.map((email, i) => ({
+    provider: "resend",
+    providerEventId: `${data.email_id ?? "resend"}:${row.type}:${email}:${i}`,
+    type,
+    email: String(email),
+    providerMessageId: data.email_id,
+    campaignRecipientId: tags.campaignRecipientId || undefined,
+    bounceType: type === "bounced" ? (bounceKind.includes("transient") || bounceKind.includes("soft") ? "soft" : "hard") : undefined,
+    payload: row as Record<string, unknown>,
   }));
 }

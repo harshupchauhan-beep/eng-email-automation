@@ -66,7 +66,7 @@ export async function processMaterialize(data: MaterializeJobData) {
         emailNormalized: contact.emailNormalized,
         personalization: personalization as Prisma.InputJsonValue,
         status: "PENDING" as const,
-        idempotencyKey: `${send.id}:${contact.emailNormalized}`,
+        idempotencyKey: `${send.id}-${contact.emailNormalized}`,
       };
     });
 

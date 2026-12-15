@@ -90,7 +90,8 @@ export async function enqueueSendJobs(
       campaignSendId: item.campaignSendId,
     },
     opts: {
-      jobId: item.idempotencyKey,
+      // BullMQ forbids ":" in custom jobIds
+      jobId: item.idempotencyKey.replace(/:/g, "-"),
       attempts: getEnv().EMAIL_MAX_RETRIES + 1,
       backoff: { type: "exponential" as const, delay: getEnv().EMAIL_RETRY_BASE_MS },
     },
@@ -102,26 +103,29 @@ export async function enqueueSendJobs(
 
 export async function enqueueMaterialize(data: MaterializeJobData) {
   const queue = getMaterializeQueue();
-  await queue.add("materialize", data, { jobId: `materialize:${data.campaignSendId}` });
+  // BullMQ rejects custom jobIds that contain ":"
+  await queue.add("materialize", data, { jobId: `materialize-${data.campaignSendId}` });
   await queue.close();
 }
 
 export async function enqueueImport(importJobId: string) {
   const queue = getImportQueue();
-  await queue.add("import", { importJobId }, { jobId: `import:${importJobId}` });
+  await queue.add("import", { importJobId }, { jobId: `import-${importJobId}` });
   await queue.close();
 }
 
 export async function enqueueWebhook(data: WebhookJobData, eventId: string) {
   const queue = getWebhookQueue();
-  await queue.add("webhook", data, { jobId: `webhook:${data.provider}:${eventId}` });
+  await queue.add("webhook", data, {
+    jobId: `webhook-${data.provider}-${eventId}`.replace(/:/g, "-"),
+  });
   await queue.close();
 }
 
 export async function enqueueScheduled(campaignId: string, runAt: Date) {
   const queue = getScheduledQueue();
   const delay = Math.max(0, runAt.getTime() - Date.now());
-  await queue.add("start", { campaignId }, { jobId: `scheduled:${campaignId}`, delay });
+  await queue.add("start", { campaignId }, { jobId: `scheduled-${campaignId}`, delay });
   await queue.close();
 }
 
